@@ -1,0 +1,13 @@
+# Fichiers que Git ne doit JAMAIS enregistrer
+
+# Les secrets (token Discord, clés API)
+.env
+
+# L'environnement virtuel (les bibliothèques installées)
+.venv/
+
+# Fichiers temporaires de Python
+__pycache__/
+
+# La base de données (XP, avertissements...)
+*.db
