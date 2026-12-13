@@ -1,3 +1,6 @@
-discord.py>=2.6,<3
+discord.py[voice]>=2.6,<3
+# davey 0.2 rend le bot muet avec discord.py 2.7.1 (rond vert mais aucun son)
+davey>=0.1.7,<0.2
 python-dotenv>=1.0,<2
 aiosqlite>=0.20,<1
+feedparser>=6.0,<7

@@ -86,7 +86,10 @@ class N3rdy(commands.Bot):
                 view_channel=True,
                 send_messages=True,
                 embed_links=True,
-                manage_roles=True,  # pour les rôles de niveau
+                manage_roles=True,  # pour les rôles de niveau et à boutons
+                moderate_members=True,  # pour le timeout après des avertissements
+                connect=True,  # pour la radio en vocal
+                speak=True,
             ),
             scopes=("bot", "applications.commands"),
         )
