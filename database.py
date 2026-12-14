@@ -45,6 +45,14 @@ CREATE TABLE IF NOT EXISTS ia_usage (
     nombre   INTEGER NOT NULL,
     PRIMARY KEY (guild_id, user_id, jour)
 );
+CREATE TABLE IF NOT EXISTS repas (
+    guild_id INTEGER NOT NULL,
+    user_id  INTEGER NOT NULL,
+    nom      TEXT    NOT NULL,
+    nombre   INTEGER NOT NULL,
+    points   INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS config (
     guild_id INTEGER NOT NULL,
     cle      TEXT    NOT NULL,
@@ -231,6 +239,25 @@ class Database:
             "ON CONFLICT (guild_id, user_id, jour) "
             "DO UPDATE SET nombre = nombre + excluded.nombre",
             guild_id, user_id, jour, variation,
+        )
+
+    # --- Repas de N3rdy (/nourrir) ---
+
+    async def ajouter_repas(self, guild_id, user_id, nom, points):
+        await self._ecrire(
+            "INSERT INTO repas (guild_id, user_id, nom, nombre, points) "
+            "VALUES (?, ?, ?, 1, ?) "
+            "ON CONFLICT (guild_id, user_id) DO UPDATE SET "
+            "nom = excluded.nom, nombre = nombre + 1, points = points + excluded.points",
+            guild_id, user_id, nom, points,
+        )
+
+    async def classement_repas(self, guild_id, limite=10):
+        """Renvoie une liste de (nom, nombre de repas, points)."""
+        return await self._lire(
+            "SELECT nom, nombre, points FROM repas WHERE guild_id = ? "
+            "ORDER BY points DESC, user_id LIMIT ?",
+            guild_id, limite,
         )
 
     # --- Réglages (salons, seuils...) ---
