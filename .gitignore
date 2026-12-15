@@ -11,3 +11,6 @@ __pycache__/
 
 # La base de données (XP, avertissements...)
 *.db
+
+# Les vidéos de présentation (trop lourdes, elles restent sur le PC)
+video/
