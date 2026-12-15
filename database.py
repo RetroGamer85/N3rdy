@@ -53,6 +53,13 @@ CREATE TABLE IF NOT EXISTS repas (
     points   INTEGER NOT NULL,
     PRIMARY KEY (guild_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS comptes (
+    guild_id    INTEGER NOT NULL,
+    user_id     INTEGER NOT NULL,
+    jeu         TEXT    NOT NULL,
+    identifiant TEXT    NOT NULL,
+    PRIMARY KEY (guild_id, user_id, jeu)
+);
 CREATE TABLE IF NOT EXISTS config (
     guild_id INTEGER NOT NULL,
     cle      TEXT    NOT NULL,
@@ -259,6 +266,30 @@ class Database:
             "ORDER BY points DESC, user_id LIMIT ?",
             guild_id, limite,
         )
+
+    # --- Identifiants de jeu (/profil) ---
+
+    async def lier_compte(self, guild_id, user_id, jeu, identifiant):
+        await self._ecrire(
+            "INSERT INTO comptes (guild_id, user_id, jeu, identifiant) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (guild_id, user_id, jeu) "
+            "DO UPDATE SET identifiant = excluded.identifiant",
+            guild_id, user_id, jeu, identifiant,
+        )
+
+    async def delier_compte(self, guild_id, user_id, jeu):
+        await self._ecrire(
+            "DELETE FROM comptes WHERE guild_id = ? AND user_id = ? AND jeu = ?",
+            guild_id, user_id, jeu,
+        )
+
+    async def comptes(self, guild_id, user_id) -> dict[str, str]:
+        """Renvoie {jeu: identifiant} pour un membre."""
+        lignes = await self._lire(
+            "SELECT jeu, identifiant FROM comptes WHERE guild_id = ? AND user_id = ?",
+            guild_id, user_id,
+        )
+        return {jeu: identifiant for jeu, identifiant in lignes}
 
     # --- Réglages (salons, seuils...) ---
 
