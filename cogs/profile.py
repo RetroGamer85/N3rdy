@@ -6,13 +6,16 @@ import asyncio
 import logging
 import re
 import time
+from urllib.parse import quote
 
 import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-log = logging.getLogger("n3rdy.profil")
+from cogs.levels import calculer_niveau  # même formule que /rank
+
+log =logging.getLogger("n3rdy.profil")
 
 ADRESSE_ENKA = "https://enka.network/api/uid/{uid}/?info"
 COULEUR = discord.Color.from_rgb(118, 185, 0)
@@ -27,6 +30,58 @@ JEUX = {
     "steam": ("Steam (Phasmophobia...)", r"\d{6,10}", "ton code ami Steam (des chiffres)"),
 }
 CHOIX = [app_commands.Choice(name=nom, value=cle) for cle, (nom, _, _) in JEUX.items()]
+
+# Pour la carte de profil : l'ordre d'affichage, un emoji par jeu
+ORDRE = ["minecraft", "genshin", "valorant", "osu", "lol", "steam"]
+EMOJIS = {
+    "minecraft": "⛏️", "genshin": "🌸", "valorant": "🎯",
+    "osu": "🥁", "lol": "⚔️", "steam": "👻",
+}
+
+
+def lien_du_jeu(jeu: str, identifiant: str) -> tuple[str, str] | None:
+    """Renvoie (texte, adresse) du lien cliquable, ou None s'il n'y en a pas."""
+    if jeu == "genshin":
+        return "stats", f"https://enka.network/u/{identifiant}/"
+    if jeu == "osu":
+        return "profil", f"https://osu.ppy.sh/users/{quote(identifiant)}"
+    return None
+
+
+def ordinal(rang: int) -> str:
+    return "1er" if rang == 1 else f"{rang}e"
+
+
+def creer_carte(membre: discord.Member, comptes: dict, niveau_xp) -> discord.Embed:
+    """La carte de profil : avatar, niveau, rang et la liste des jeux."""
+    if niveau_xp:
+        xp, rang = niveau_xp
+        niveau = calculer_niveau(xp)[0]
+        entete = f"**Niveau {niveau}** · {ordinal(rang)} du serveur · {xp:,} XP".replace(",", " ")
+    else:
+        entete = "Pas encore d'XP : écris quelques messages !"
+
+    lignes = []
+    for jeu in ORDRE:
+        nom = JEUX[jeu][0].split(" (")[0]
+        if jeu in comptes:
+            ligne = f"{EMOJIS[jeu]} **{nom}** · `{comptes[jeu]}`"
+            if lien := lien_du_jeu(jeu, comptes[jeu]):
+                ligne += f" · [{lien[0]}]({lien[1]})"
+        else:
+            ligne = f"-# {EMOJIS[jeu]} {nom} · pas encore lié"
+        lignes.append(ligne)
+
+    # La couleur du rôle du membre, ou le vert N3rdy s'il n'en a pas
+    couleur = membre.color if membre.color.value else COULEUR
+    embed = discord.Embed(
+        title=f"🎮 {membre.display_name}"[:256],
+        description=entete + "\n\n" + "\n".join(lignes),
+        color=couleur,
+    )
+    embed.set_thumbnail(url=membre.display_avatar.url)
+    embed.set_footer(text=f"{len(comptes)}/{len(JEUX)} jeux liés · /profil lier pour en ajouter")
+    return embed
 
 
 def creer_embed_genshin(uid: str, joueur: dict) -> discord.Embed:
@@ -99,17 +154,8 @@ class Profil(commands.Cog):
     ):
         membre = membre or interaction.user
         comptes = await self.bot.db.comptes(interaction.guild_id, membre.id)
-        lignes = [
-            f"**{nom}** : {discord.utils.escape_markdown(comptes[cle])}"
-            for cle, (nom, _, _) in JEUX.items()
-            if cle in comptes
-        ]
-        embed = discord.Embed(
-            title=f"🎮 Profil de {membre.display_name}"[:256],
-            description="\n".join(lignes) or "Rien d'enregistré. Utilise /profil lier.",
-            color=COULEUR,
-        )
-        await interaction.response.send_message(embed=embed)
+        niveau_xp = await self.bot.db.xp_et_rang(interaction.guild_id, membre.id)
+        await interaction.response.send_message(embed=creer_carte(membre, comptes, niveau_xp))
 
     async def chercher_genshin(self, uid: str) -> dict | str:
         """Renvoie les infos du joueur, ou un message d'erreur."""
